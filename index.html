@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FOSFIT萬聖節遊戲</title>
+    <!-- 版權聲明：本遊戲程式碼與內容版權所有 (© FOSFIT 2024)。未經授權，嚴禁複製、修改或轉發。 -->
+    <!-- 載入 Tailwind CSS CDN --><script src="https://cdn.tailwindcss.com"></script>
+    <!-- 設定 Inter 字體 --><style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a1a2e; /* 深夜藍/紫 */
+        }
+        /* 遊戲區域樣式 */
+        #gameArea {
+            position: relative;
+            background-color: #0d0d1a; /* 更深的背景 */
+            overflow: hidden;
+            touch-action: none; /* 防止瀏覽器滾動/縮放 */
+            border: 4px solid #ff7b00; /* 萬聖節橘邊框 */
+            box-shadow: 0 0 30px rgba(255, 123, 0, 0.5);
+            border-radius: 12px;
+        }
+        /* 掉落物和角色基本樣式 */
+        .game-object {
+            position: absolute;
+            font-size: 30px;
+            transition: opacity 0.1s;
+        }
+        #catcher {
+            position: absolute;
+            bottom: 0;
+            font-size: 60px; /* 大一點，方便手機觸控 */
+            user-select: none;
+            cursor: grab;
+            transition: transform 0.1s ease-out;
+            z-index: 10;
+        }
+        /* 萬聖節背景效果 */
+        #gameArea::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                repeating-linear-gradient(
+                    45deg, 
+                    rgba(255, 123, 0, 0.05), /* 橘色點陣 */
+                    rgba(255, 123, 0, 0.05) 5px, 
+                    transparent 5px, 
+                    transparent 10px
+                );
+            opacity: 0.8;
+        }
+
+        /* FOSFIT Logo 專屬樣式 */
+        .fosfit-logo {
+            font-size: 16px; 
+            font-weight: 800;
+            color: #fff;
+            background-color: #ff7b00; /* 橘色背景 */
+            padding: 2px 6px;
+            border-radius: 4px;
+            line-height: 1;
+            text-align: center;
+            width: 65px; /* 固定寬度，使其看起來像一個物品 */
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform: skewX(-10deg); /* 模仿 Logo 的斜體風格 */
+            border: 2px solid #fff;
+        }
+
+        /* CTA 按鈕 1: 亮橙漸層 */
+        .cta-orange-gradient {
+            background: linear-gradient(to right, #FF7A00, #FFB347);
+            color: white;
+            text-decoration: none; /* 移除 a 標籤底線 */
+        }
+        .cta-orange-gradient:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 15px rgba(255, 122, 0, 0.5);
+        }
+
+        /* CTA 按鈕 2: 灰黑底 */
+        .cta-retry-style {
+            background-color: #374151; /* 灰黑底 */
+            color: white;
+            border: 2px solid #9ca3af; /* 淺灰邊框 */
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+        .cta-retry-style:hover {
+            background-color: #ffffff; /* hover 反轉為白底 */
+            color: #374151; /* hover 反轉為灰黑字 */
+            border-color: #374151;
+            transform: scale(1.02);
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 flex items-center justify-center min-h-screen">
+
+<div class="w-full max-w-lg bg-gray-800 rounded-xl shadow-2xl p-4 md:p-6">
+    <!-- 標題與資訊面板 --><div class="text-center mb-4 md:mb-6">
+        <h1 class="text-3xl font-bold text-yellow-300">FOSFIT萬聖節遊戲 🎃</h1>
+        <p class="text-sm text-gray-300 mt-1">接住運動項目，避開高熱量食物和糖果！</p>
+    </div>
+
+    <!-- 遊戲資訊 --><div class="flex justify-between items-center mb-4 text-white font-bold text-lg md:text-xl p-3 bg-purple-900 rounded-lg shadow-md">
+        <div id="scoreDisplay" class="text-yellow-400">分數: 0</div>
+        <div id="livesDisplay" class="text-red-400">生命: ❤️❤️❤️</div>
+    </div>
+
+    <!-- 遊戲區域 --><div id="gameArea" class="w-full aspect-[3/4] h-auto mx-auto rounded-xl">
+        <!-- 角色 - 一個穿著女巫裝的健康小女生 (Emoji) --><div id="catcher" class="text-6xl select-none">🧙‍♀️</div>
+    </div>
+
+    <!-- 訊息彈窗 (遊戲結束畫面 - 重新佈局) -->
+    <!-- 修正: 加上 flex class，確保垂直與水平置中 -->
+    <div id="messageBox" class="fixed inset-0 bg-black bg-opacity-75 hidden flex items-center justify-center z-20 transition-opacity duration-300">
+        <!-- 遊戲結束內容將在此處動態生成，以實現新的佈局和 CTA -->
+        <div id="gameOverContent" class="bg-gray-700 p-8 rounded-xl text-center shadow-lg transform scale-100 transition-transform duration-300 border-4 border-yellow-500 w-11/12 max-w-sm">
+            <!-- Content injected by JS -->
+        </div>
+    </div>
+
+    <!-- 遊戲說明視窗 (初始顯示) --><div id="introMessageBox" class="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-30">
+        <div class="bg-gray-700 p-8 md:p-10 rounded-xl text-center shadow-lg border-4 border-green-500 max-w-md mx-auto">
+            <h2 class="text-4xl font-extrabold text-green-300 mb-4">遊戲規則 📖</h2>
+            <p class="text-lg text-white mb-6 leading-relaxed">
+                <span class="font-bold text-yellow-400">目標：</span> 接住<span class="text-green-400">運動項目(如FOSFIT、⚽、🧘‍♀️)</span>，閃避 <span class="text-red-400">食物/糖果 (🍕🍬)</span>。<br><br>
+                <span class="font-bold text-yellow-400">得分：</span> 接到運動項目 <span class="text-green-400">+1 分</span>。<br>
+                <span class="font-bold text-red-400">扣生命：</span> 接到食物/糖果 或 漏接運動項目 <span class="text-red-400">-1 生命</span>。<br><br>
+                你有 <span class="font-bold text-red-400">3 個生命</span>，歸零則挑戰結束！
+                點擊或拖曳角色來移動，祝你好運！
+            </p>
+            <button id="startButton" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-8 rounded-full shadow-lg transition duration-200 transform hover:scale-105">
+                開始遊戲 🎉
+            </button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // Constants for the game
+    const GAME_AREA = document.getElementById('gameArea');
+    const CATCHER = document.getElementById('catcher');
+    const SCORE_DISPLAY = document.getElementById('scoreDisplay');
+    const LIVES_DISPLAY = document.getElementById('livesDisplay');
+    const MESSAGE_BOX = document.getElementById('messageBox');
+    const INTRO_MESSAGE_BOX = document.getElementById('introMessageBox');
+    const START_BUTTON = document.getElementById('startButton');
+
+    // Define object categories
+    const GOOD_ITEMS = [
+        { emoji: '⚽', type: 'good' }, // 運動項目 (足球)
+        { emoji: '🏀', type: 'good' }, // 運動項目 (籃球)
+        { emoji: '🏃', type: 'good' }, // 運動項目 (跑步)
+        { emoji: '🏋️', type: 'good' }, // 運動項目 (啞鈴/壺鈴) 
+        { emoji: '💪', type: 'good' }, // 運動項目 (力量)
+        { emoji: '🧘‍♀️', type: 'good' }, // 新增：瑜珈墊/瑜珈 (Yoga/Mat)
+        { emoji: 'FOSFIT', type: 'good', isCustom: true }, // FOSFIT LOGO
+    ];
+    const BAD_ITEMS = [
+        { emoji: '🍕', type: 'bad' }, // 高熱量食物
+        { emoji: '🍩', type: 'bad' },
+        { emoji: '🍬', type: 'bad' }, // 糖果
+        { emoji: '🍭', type: 'bad' },
+        { emoji: '🍔', type: 'bad' }, // 漢堡
+        { emoji: '🍟', type: 'bad' }, // 薯條
+    ];
+
+    // Game state
+    let score = 0;
+    let lives = 3;
+    let gameInterval;
+    let objectGenerationInterval;
+    let objects = [];
+    let isGameOver = true; // Game starts in an "over" state (before intro)
+    let gameSpeed = 1; // Initial speed multiplier
+
+    // Catcher state
+    const CATCHER_WIDTH = 60; // Approximate width of the emoji
+    let catcherX = GAME_AREA.clientWidth / 2 - CATCHER_WIDTH / 2;
+
+    // --- Core Game Functions ---
+
+    /** Initializes or resets the game state. */
+    function initializeGame() {
+        // Clear existing objects
+        objects.forEach(obj => obj.element.remove());
+        objects = [];
+        
+        score = 0;
+        lives = 3;
+        gameSpeed = 1;
+        isGameOver = false;
+
+        // Reset Catcher position (centered)
+        catcherX = GAME_AREA.clientWidth / 2 - CATCHER_WIDTH / 2;
+        CATCHER.style.left = `${catcherX}px`;
+
+        updateDisplay();
+        MESSAGE_BOX.classList.add('hidden');
+        INTRO_MESSAGE_BOX.classList.add('hidden'); 
+        INTRO_MESSAGE_BOX.classList.remove('flex'); 
+                                                     
+        // Start loops
+        clearInterval(gameInterval);
+        clearInterval(objectGenerationInterval);
+        gameInterval = setInterval(gameLoop, 1000 / 60); // 60 FPS
+        objectGenerationInterval = setInterval(generateObject, 1500 / gameSpeed); // Generate item every ~1.5 seconds initially
+    }
+
+    /** Updates score and lives display. */
+    function updateDisplay() {
+        SCORE_DISPLAY.textContent = `分數: ${score}`;
+        
+        // Show hearts based on lives
+        const hearts = '❤️'.repeat(lives) + '🖤'.repeat(Math.max(0, 3 - lives)); // Ensure hearts don't go negative
+        LIVES_DISPLAY.textContent = `生命: ${hearts}`;
+    }
+
+    /** Updates game speed based on score. */
+    function updateSpeed() {
+        // NEW LOGIC: Increase speed by 0.2 multiplier every 10 points (10, 20, 30, etc.)
+        const boostMultiplier = 0.2;
+        const newSpeed = 1 + Math.floor(score / 10) * boostMultiplier;
+
+        if (newSpeed !== gameSpeed) {
+            gameSpeed = newSpeed;
+            
+            // Adjust item generation frequency
+            clearInterval(objectGenerationInterval);
+            // Min generation time is 500ms
+            const newIntervalTime = Math.max(500, 1500 / gameSpeed); 
+            objectGenerationInterval = setInterval(generateObject, newIntervalTime);
+        }
+    }
+
+    /** Handles game over state. (Updated to include new CTA layout based on score) */
+    function gameOver() {
+        if (isGameOver) return; // Prevent multiple calls
+        isGameOver = true;
+        clearInterval(gameInterval);
+        clearInterval(objectGenerationInterval);
+
+        // --- Dynamic Content Generation ---
+        const gameOverContent = document.getElementById('gameOverContent');
+        let contentHTML = '';
+
+        // 判斷分數是否達到 10 分 (高分獎勵或低分鼓勵)
+        if (score >= 10) {
+            // 高分佈局 (High Score Layout)
+            contentHTML = `
+                <!-- 最終分數移至最上方 -->
+                <p class="text-6xl font-extrabold text-white leading-none mb-4">
+                    ${score} 分
+                </p>
+                <h2 class="text-3xl font-extrabold text-yellow-300 mb-2">
+                    恭喜完成挑戰！
+                </h2>
+                <p class="text-lg text-gray-300 mb-6">
+                    多攝取的卡路里，我們一起燃掉吧🔥
+                </p>
+                
+                <!-- 優惠碼區塊 -->
+                <div class="bg-gray-800 p-4 rounded-lg border border-yellow-500 shadow-inner mb-6">
+                    <p class="text-sm text-gray-300 mb-1">🎁 挑戰者限定回饋</p>
+                    <p class="text-lg font-bold text-yellow-500">
+                        10/31前輸入優惠碼【MODEHW31】享 FOSFIT 官方商城全館 9 折
+                    </p>
+                </div>
+
+                <!-- CTA 區塊 -->
+                <div class="flex flex-col space-y-4">
+                    <a href="https://shopee.tw/modern_fosfit" target="_blank" 
+                       class="cta-orange-gradient text-center text-xl py-3 px-6 rounded-full shadow-lg transition duration-200 transform hover:scale-105 no-underline block">
+                        前往健康補給站 🏋️‍♀️
+                    </a>
+                    <button id="retryButton" 
+                            class="cta-retry-style text-center text-xl py-3 px-6 rounded-full shadow-md transition duration-200">
+                        再挑戰一次 🔄
+                    </button>
+                </div>
+            `;
+        } else {
+            // 低分佈局 (Low Score Layout)
+            contentHTML = `
+                <!-- 最終分數移至最上方 -->
+                <p class="text-6xl font-extrabold text-white leading-none mb-4">
+                    ${score} 分
+                </p>
+                <h2 class="text-2xl font-extrabold text-green-400 mb-2">
+                    被誘惑擊中沒關係，健康不會Game Over💚
+                </h2>
+                <p class="text-lg text-gray-300 mb-8">
+                    FOSFIT陪你繼續努力💪
+                </p>
+
+                <!-- CTA 區塊 (單一按鈕) -->
+                <div class="flex flex-col space-y-4">
+                    <button id="retryButton" 
+                            class="cta-retry-style text-center text-xl py-3 px-6 rounded-full shadow-md transition duration-200">
+                        挑戰高分領取優惠 🔄
+                    </button>
+                </div>
+            `;
+        }
+
+        gameOverContent.innerHTML = contentHTML;
+
+        // Attach event listener to the retry button in both cases
+        document.getElementById('retryButton').addEventListener('click', initializeGame);
+
+        MESSAGE_BOX.classList.remove('hidden');
+    }
+
+    /** Generates a new falling object. */
+    function generateObject() {
+        const isGood = Math.random() > 0.5; // 50% chance for good/bad item
+        const itemSet = isGood ? GOOD_ITEMS : BAD_ITEMS;
+        const item = itemSet[Math.floor(Math.random() * itemSet.length)];
+
+        const element = document.createElement('div');
+        element.className = 'game-object select-none';
+        
+        let objectSize = 30; // Default size for emoji
+        
+        if (item.isCustom) {
+            // Handle FOSFIT logo (custom item)
+            element.textContent = item.emoji; // FOSFIT
+            element.classList.add('fosfit-logo');
+            objectSize = 65; // Custom items have wider collision box
+        } else {
+            element.textContent = item.emoji;
+        }
+
+        GAME_AREA.appendChild(element);
+
+        // Random horizontal position within bounds
+        const areaWidth = GAME_AREA.clientWidth;
+        const x = Math.random() * (areaWidth - objectSize);
+
+        element.style.left = `${x}px`;
+        element.style.top = '0px';
+
+        objects.push({
+            element: element,
+            x: x,
+            y: 0,
+            type: item.type,
+            speed: (3 + Math.random() * 2) * gameSpeed, // Base speed 3-5, scaled by gameSpeed 
+            width: objectSize,
+            height: 30, // Fixed height
+            isCaught: false
+        });
+    }
+
+    /** The main game loop: updates positions and checks collisions. */
+    function gameLoop() {
+        if (isGameOver) return;
+
+        const catcherRect = CATCHER.getBoundingClientRect();
+        const areaRect = GAME_AREA.getBoundingClientRect();
+        
+        // Catcher dimensions relative to the game area (accounting for emoji size)
+        const catcherBottom = areaRect.height - CATCHER_WIDTH * 0.8; 
+
+        // Update objects
+        objects = objects.filter(obj => {
+            if (obj.isCaught) {
+                // Fade out caught objects
+                obj.element.style.opacity = '0'; 
+                return obj.y < areaRect.height; // Keep in array briefly for transition
+            }
+            
+            // Move object
+            obj.y += obj.speed;
+            obj.element.style.top = `${obj.y}px`;
+
+            // Collision check (only if not caught and close to catcher height)
+            if (obj.y + obj.height > catcherBottom && obj.y < areaRect.height) {
+                const objLeft = obj.x;
+                const objRight = obj.x + obj.width;
+                const catcherLeft = catcherX;
+                const catcherRight = catcherX + CATCHER_WIDTH;
+
+                // Simple AABB collision detection
+                if (objRight > catcherLeft && objLeft < catcherRight) {
+                    // Collision successful!
+                    handleCollision(obj);
+                    obj.isCaught = true;
+                    return true; // Keep object for fade-out
+                }
+            }
+            
+            // Object missed (fell off screen)
+            if (obj.y > areaRect.height) {
+                if (obj.type === 'good') { // NEW LOGIC: Missed good item
+                    lives -= 1;
+                    updateDisplay();
+                    if (lives <= 0) {
+                        gameOver();
+                    }
+                }
+                obj.element.remove();
+                return false; // Remove from array
+            }
+
+            return true; // Keep object in array
+        });
+
+        // Clean up elements that have faded out
+        objects = objects.filter(obj => !(obj.isCaught && obj.element.style.opacity === '0'));
+
+        updateSpeed();
+    }
+    
+    /** Handles the result of a collision. */
+    function handleCollision(obj) {
+        if (obj.type === 'good') {
+            score += 1;
+            // Visual feedback for score
+            obj.element.style.transform = 'scale(1.5) rotate(360deg)';
+            obj.element.style.color = '#0f0'; // Green for good
+            if(obj.element.classList.contains('fosfit-logo')) {
+                 obj.element.style.backgroundColor = '#0f0'; // Turn FOSFIT green
+            }
+        } else { // 'bad'
+            lives -= 1;
+            // Visual feedback for life loss
+            obj.element.style.transform = 'scale(1.5) rotate(-360deg)';
+            obj.element.style.color = '#f00'; // Red for bad
+            
+            if (lives <= 0) {
+                gameOver();
+            }
+        }
+        updateDisplay();
+    }
+
+    // --- Input Handling (Mobile & Desktop) ---
+
+    /** Sets the catcher's horizontal position based on the event clientX. */
+    function moveCatcher(clientX) {
+        const areaRect = GAME_AREA.getBoundingClientRect();
+        const newX = clientX - areaRect.left - CATCHER_WIDTH / 2;
+        
+        // Clamp the position within the game area boundaries
+        const clampedX = Math.min(
+            Math.max(0, newX), 
+            areaRect.width - CATCHER_WIDTH
+        );
+        
+        catcherX = clampedX;
+        CATCHER.style.left = `${catcherX}px`;
+    }
+
+    // --- Desktop Mouse Controls ---
+    let isDragging = false;
+
+    GAME_AREA.addEventListener('mousedown', (e) => {
+        if (isGameOver || INTRO_MESSAGE_BOX.classList.contains('flex')) return; // Don't move if game is over or intro is active
+        isDragging = true;
+        moveCatcher(e.clientX);
+    });
+
+    document.addEventListener('mousemove', (e) => {
+        if (!isDragging || isGameOver || INTRO_MESSAGE_BOX.classList.contains('flex')) return;
+        moveCatcher(e.clientX);
+    });
+
+    document.addEventListener('mouseup', () => {
+        isDragging = false;
+    });
+
+    // --- Mobile Touch Controls (Primary for responsiveness) ---
+
+    GAME_AREA.addEventListener('touchstart', (e) => {
+        e.preventDefault(); // Prevent scrolling/zoom
+        if (isGameOver || INTRO_MESSAGE_BOX.classList.contains('flex')) return;
+        if (e.touches.length > 0) {
+            moveCatcher(e.touches[0].clientX);
+        }
+    }, { passive: false });
+
+    GAME_AREA.addEventListener('touchmove', (e) => {
+        e.preventDefault(); // Prevent scrolling/zoom
+        if (isGameOver || INTRO_MESSAGE_BOX.classList.contains('flex')) return;
+        if (e.touches.length > 0) {
+            moveCatcher(e.touches[0].clientX);
+        }
+    }, { passive: false });
+
+    // --- Window and Event Listeners ---
+    
+    // R.I.P RESTART_BUTTON - now handled dynamically in gameOver()
+    START_BUTTON.addEventListener('click', initializeGame); // Start game from intro
+
+    // Initial setup on window load
+    window.onload = () => {
+        // Set initial catcher position correctly
+        CATCHER.style.height = `${CATCHER_WIDTH}px`; 
+        CATCHER.style.width = `${CATCHER_WIDTH}px`;
+        CATCHER.style.bottom = `10px`;
+        
+        // Show intro message box initially
+        INTRO_MESSAGE_BOX.classList.remove('hidden'); 
+        INTRO_MESSAGE_BOX.classList.add('flex'); // Use flex to center
+        isGameOver = true; // Ensure game logic doesn't run before start
+        updateDisplay(); // Display initial 3 lives
+    };
+    
+    // Handle resizing (Important for responsive layout)
+    window.addEventListener('resize', () => {
+        // Recalculate and reset catcher position to center on resize
+        if (!isGameOver && !INTRO_MESSAGE_BOX.classList.contains('flex')) {
+            catcherX = GAME_AREA.clientWidth / 2 - CATCHER_WIDTH / 2;
+            CATCHER.style.left = `${catcherX}px`;
+        }
+    });
+
+    // Optional: Keyboard control for desktop testing
+    document.addEventListener('keydown', (e) => {
+        if (INTRO_MESSAGE_BOX.classList.contains('flex') && (e.key === 'Enter' || e.key === ' ')) {
+            initializeGame();
+            return;
+        }
+
+        // If the retry button exists (i.e., game over screen is showing) and 'r' is pressed
+        if (document.getElementById('retryButton') && e.key === 'r') {
+            initializeGame();
+            return;
+        }
+
+        if (isGameOver) return;
+
+        const step = 20;
+        const areaWidth = GAME_AREA.clientWidth;
+
+        if (e.key === 'ArrowLeft' || e.key === 'a') {
+            catcherX = Math.max(0, catcherX - step);
+        } else if (e.key === 'ArrowRight' || e.key === 'd') {
+            catcherX = Math.min(areaWidth - CATCHER_WIDTH, catcherX + step);
+        }
+        CATCHER.style.left = `${catcherX}px`;
+    });
+
+</script>
+</body>
+</html>
